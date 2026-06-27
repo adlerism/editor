@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ویرایشگر گزارش فارسی | Persian Report Editor</title>
+
+    <!-- Vazirmatn Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+
+    <!-- MathJax 3 -->
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']]
+            },
+            startup: { pageReady: () => MathJax.startup.defaultPageReady() }
+        };
+    </script>
+
+    <!-- Prism.js -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-json.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-yaml.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markdown.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-cpp.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-java.min.js"></script>
+
+    <!-- html2canvas & FileSaver -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Vazirmatn', 'Tahoma', sans-serif;
+            background: #e2e8f0;
+            color: #1e293b;
+            direction: rtl;
+            line-height: 2;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #e2e8f0; }
+        ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+
+        /* Toolbar */
+        .toolbar {
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            height: 56px;
+            background: #fff;
+            border-bottom: 1px solid #cbd5e1;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 0 16px;
+            z-index: 1000;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+            overflow-x: auto;
+            white-space: nowrap;
+        }
+
+        .toolbar-group {
+            display: flex;
+            gap: 4px;
+            border-left: 1px solid #e2e8f0;
+            padding-left: 10px;
+            margin-left: 10px;
+            align-items: center;
+        }
+        .toolbar-group:last-child { border-left: none; margin-right: auto; }
+
+        .tool-btn {
+            padding: 6px 12px;
+            border: 1px solid #e2e8f0;
+            background: #f8fafc;
+            border-radius: 8px;
+            cursor: pointer;
+            font-family: 'Vazirmatn', sans-serif;
+            font-size: 13px;
+            font-weight: 500;
+            transition: all 0.15s;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            color: #475569;
+            flex-shrink: 0;
+        }
+        .tool-btn:hover {
+            background: #e0f2fe;
+            border-color: #3b82f6;
+            color: #1d4ed8;
+            transform: translateY(-1px);
+        }
+        .tool-btn.export {
+            background: #3b82f6;
+            color: #fff;
+            border-color: #3b82f6;
+        }
+        .tool-btn.export:hover { background: #2563eb; }
+        .tool-btn.danger {
+            background: #ef4444;
+            color: #fff;
+            border-color: #ef4444;
+        }
+        .tool-btn.danger:hover { background: #dc2626; }
+
+        /* Main */
+        .main {
+            margin-top: 76px;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        /* Paper */
+        .paper {
+            background: #fff;
+            width: 210mm;
+            min-height: 297mm;
+            padding: 25mm 22mm;
+            box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+            border-radius: 4px;
+            position: relative;
+        }
+
+        @media print {
+            body { background: #fff; }
+            .toolbar { display: none !important; }
+            .main { margin-top: 0; padding: 0; }
+            .paper {
+                width: 100% !important;
+                min-height: auto !important;
+                box-shadow: none !important;
+                padding: 0 !important;
+                border-radius: 0 !important;
+            }
+            .no-print { display: none !important; }
+            .editor-block { border: none !important; }
+            .block-controls { display: none !important; }
+        }
+
+        @media (max-width: 768px) {
+            .paper { width: 100%; padding: 16px; }
+            .toolbar { padding: 6px; height: auto; min-height: 56px; flex-wrap: wrap; }
+            .tool-btn span { display: none; }
+            .main { margin-top: 90px; }
+        }
+
+        /* Editor Blocks */
+        .editor-block {
+            position: relative;
+            margin-bottom: 10px;
+            border: 1px dashed transparent;
+            border-radius: 6px;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .editor-block:hover { border-color: #cbd5e1; }
+        .editor-block:focus-within { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
+
+        .block-controls {
+            position: absolute;
+            left: -40px;
+            top: 4px;
+            display: none;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .editor-block:hover .block-controls { display: flex; }
+
+        .block-btn {
+            width: 30px; height: 30px;
+            border-radius: 6px;
+            border: 1px solid #e2e8f0;
+            background: #fff;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            color: #64748b;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+        .block-btn:hover { background: #fee2e2; color: #ef4444; border-color: #fca5a5; }
+
+        /* Text Elements */
+        .text-block {
+            padding: 6px 10px;
+            outline: none;
+            line-height: 2;
+            text-align: justify;
+            text-align-last: right;
+            min-height: 40px;
+        }
+        .text-block:empty:before {
+            content: 'اینجا بنویسید...';
+            color: #94a3b8;
+            pointer-events: none;
+        }
+
+        .h1-block {
+            font-size: 1.9rem;
+            font-weight: 900;
+            color: #0f172a;
+            padding: 8px 10px;
+            outline: none;
+            line-height: 1.4;
+            margin-top: 12px;
+            text-align: center;
+        }
+        .h1-block:empty:before { content: 'عنوان اصلی'; color: #94a3b8; pointer-events: none; }
+
+        .h2-block {
+            font-size: 1.45rem;
+            font-weight: 800;
+            color: #1e293b;
+            border-right: 4px solid #3b82f6;
+            padding-right: 14px;
+            padding-top: 4px; padding-bottom: 4px;
+            outline: none;
+            line-height: 1.5;
+            margin-top: 20px;
+        }
+        .h2-block:empty:before { content: 'عنوان فرعی'; color: #94a3b8; pointer-events: none; }
+
+        .h3-block {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: #334155;
+            padding: 4px 10px;
+            outline: none;
+            line-height: 1.5;
+            margin-top: 14px;
+        }
+        .h3-block:empty:before { content: 'عنوان جزئی'; color: #94a3b8; pointer-events: none; }
+
+        /* Code Block */
+        .code-block-wrapper {
+            background: #1e1e2e;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 8px 0;
+            direction: ltr;
+            text-align: left;
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.15);
+        }
+        .code-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 14px;
+            background: #2d2d44;
+            border-bottom: 1px solid #3d3d5c;
+        }
+        .code-lang-select {
+            background: #1e1e2e;
+            color: #a6accd;
+            border: 1px solid #4a4a6a;
+            border-radius: 6px;
+            padding: 4px 10px;
+            font-family: 'Fira Code', monospace;
+            font-size: 12px;
+            cursor: pointer;
+        }
+        .code-actions { display: flex; gap: 6px; }
+        .code-btn {
+            background: transparent;
+            border: 1px solid #4a4a6a;
+            color: #a6accd;
+            border-radius: 6px;
+            padding: 4px 12px;
+            font-size: 12px;
+            cursor: pointer;
+            font-family: 'Vazirmatn', sans-serif;
+            transition: all 0.2s;
+        }
+        .code-btn:hover { background: #4a4a6a; color: #fff; }
+        .code-textarea {
+            width: 100%;
+            min-height: 120px;
+            background: #1e1e2e;
+            color: #cdd6f4;
+            border: none;
+            padding: 14px;
+            font-family: 'Fira Code', 'Consolas', monospace;
+            font-size: 14px;
+            line-height: 1.8;
+            resize: vertical;
+            outline: none;
+            display: block;
+        }
+        .code-preview { display: none; }
+        .code-preview pre {
+            margin: 0 !important;
+            border-radius: 0 !important;
+            padding: 14px !important;
+        }
+        .code-block-wrapper.rendered .code-textarea { display: none; }
+        .code-block-wrapper.rendered .code-preview { display: block; }
+
+        /* Math Block */
+        .math-block-wrapper {
+            background: linear-gradient(135deg, #f0f9ff, #e0f2fe);
+            border: 1px solid #bae6fd;
+            border-radius: 10px;
+            padding: 14px;
+            margin: 8px 0;
+            direction: ltr;
+        }
+        .math-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            direction: rtl;
+        }
+        .math-label {
+            font-size: 13px;
+            color: #0369a1;
+            font-weight: 700;
+        }
+        .math-textarea {
+            width: 100%;
+            min-height: 70px;
+            background: #fff;
+            border: 1px solid #bae6fd;
+            border-radius: 6px;
+            padding: 10px;
+            font-family: 'Fira Code', monospace;
+            font-size: 14px;
+            direction: ltr;
+            text-align: left;
+            resize: vertical;
+            outline: none;
+        }
+        .math-preview {
+            display: none;
+            padding: 16px;
+            text-align: center;
+            overflow-x: auto;
+            min-height: 50px;
+        }
+        .math-block-wrapper.rendered .math-textarea { display: none; }
+        .math-block-wrapper.rendered .math-preview { display: block; }
+
+        /* Table */
+        .table-block { margin: 8px 0; overflow-x: auto; }
+        .table-block table {
+            width: 100%;
+            border-collapse: collapse;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .table-block th, .table-block td {
+            border: 1px solid #cbd5e1;
+            padding: 10px 14px;
+            text-align: right;
+            outline: none;
+        }
+        .table-block th {
+            background: #e0f2fe;
+            color: #1e40af;
+            font-weight: 700;
+        }
+        .table-block td { background: #fff; }
+        .table-block td:focus { background: #f0f9ff; }
+        .table-block tr:hover td { background: #f8fafc; }
+
+        /* Alert */
+        .alert-block {
+            padding: 14px 18px;
+            border-radius: 10px;
+            margin: 8px 0;
+            display: flex;
+            gap: 12px;
+            align-items: flex-start;
+        }
+        .alert-info { background: #eff6ff; border-right: 4px solid #3b82f6; color: #1e40af; }
+        .alert-success { background: #ecfdf5; border-right: 4px solid #10b981; color: #065f46; }
+        .alert-warning { background: #fffbeb; border-right: 4px solid #f59e0b; color: #92400e; }
+        .alert-icon { font-size: 20px; flex-shrink: 0; margin-top: 2px; }
+        .alert-content { outline: none; flex: 1; line-height: 1.8; }
+        .alert-content:empty:before { content: 'متن نکته...'; opacity: 0.5; pointer-events: none; }
+
+        /* Quote */
+        .quote-block {
+            border-right: 4px solid #f59e0b;
+            background: #fffbeb;
+            padding: 14px 22px;
+            border-radius: 10px;
+            margin: 8px 0;
+            font-style: italic;
+            color: #92400e;
+            outline: none;
+            line-height: 1.8;
+        }
+        .quote-block:empty:before { content: 'نقل‌قول...'; opacity: 0.5; pointer-events: none; }
+
+        /* Image */
+        .img-block { margin: 8px 0; text-align: center; }
+        .img-block img {
+            max-width: 100%;
+            border-radius: 10px;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+        }
+        .img-caption {
+            text-align: center;
+            color: #64748b;
+            font-size: 14px;
+            margin-top: 8px;
+            outline: none;
+        }
+        .img-caption:empty:before { content: 'توضیح تصویر...'; opacity: 0.5; pointer-events: none; }
+
+        /* HR */
+        .hr-block {
+            border: none;
+            height: 1px;
+            background: linear-gradient(to right, transparent, #cbd5e1, transparent);
+            margin: 20px 0;
+        }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.45);
+            backdrop-filter: blur(4px);
+            z-index: 2000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal {
+            background: #fff;
+            border-radius: 16px;
+            padding: 28px;
+            width: 420px;
+            max-width: 92%;
+            box-shadow: 0 25px 50px -12px rgba(0,0,0,0.15);
+            animation: modalIn 0.3s ease;
+        }
+        @keyframes modalIn {
+            from { opacity: 0; transform: translateY(20px) scale(0.95); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .modal h3 {
+            margin-bottom: 18px;
+            font-size: 1.15rem;
+            color: #0f172a;
+        }
+        .modal input, .modal select {
+            width: 100%;
+            padding: 10px 14px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-family: 'Vazirmatn', sans-serif;
+            margin-bottom: 12px;
+            font-size: 14px;
+            outline: none;
+            transition: border 0.2s;
+        }
+        .modal input:focus, .modal select:focus { border-color: #3b82f6; }
+        .modal .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        .modal .tool-btn.primary {
+            background: #3b82f6;
+            color: #fff;
+            border-color: #3b82f6;
+        }
+        .modal .tool-btn.primary:hover { background: #2563eb; }
+    </style>
+<base target="_blank">
+</head>
+<body>
+
+    <!-- Toolbar -->
+    <div class="toolbar no-print">
+        <div class="toolbar-group">
+            <button class="tool-btn" onclick="insertBlock('h1')" title="عنوان ۱">H1</button>
+            <button class="tool-btn" onclick="insertBlock('h2')" title="عنوان ۲">H2</button>
+            <button class="tool-btn" onclick="insertBlock('h3')" title="عنوان ۳">H3</button>
+            <button class="tool-btn" onclick="insertBlock('text')" title="متن عادی">📝 <span>متن</span></button>
+        </div>
+
+        <div class="toolbar-group">
+            <button class="tool-btn" onclick="insertBlock('code')" title="بلاک کد">💻 <span>کد</span></button>
+            <button class="tool-btn" onclick="insertBlock('math')" title="فرمول ریاضی">∑ <span>ریاضی</span></button>
+            <button class="tool-btn" onclick="insertBlock('table')" title="جدول">⊞ <span>جدول</span></button>
+            <button class="tool-btn" onclick="insertBlock('image')" title="تصویر">🖼 <span>تصویر</span></button>
+        </div>
+
+        <div class="toolbar-group">
+            <button class="tool-btn" onclick="insertBlock('alert-info')" title="نکته">ℹ <span>نکته</span></button>
+            <button class="tool-btn" onclick="insertBlock('alert-success')" title="موفق">✅ <span>موفق</span></button>
+            <button class="tool-btn" onclick="insertBlock('alert-warning')" title="هشدار">⚠️ <span>هشدار</span></button>
+            <button class="tool-btn" onclick="insertBlock('quote')" title="نقل‌قول">❝ <span>نقل‌قول</span></button>
+            <button class="tool-btn" onclick="insertBlock('hr')" title="خط جداکننده">― <span>خط</span></button>
+        </div>
+
+        <div class="toolbar-group">
+            <button class="tool-btn danger" onclick="clearAll()" title="پاک کردن همه">🗑 <span>پاکسازی</span></button>
+        </div>
+
+        <div class="toolbar-group">
+            <button class="tool-btn export" onclick="exportPDF()" title="خروجی PDF">📄 <span>PDF</span></button>
+            <button class="tool-btn export" onclick="exportImage()" title="عکس طولانی">📷 <span>عکس</span></button>
+            <button class="tool-btn export" onclick="exportWord()" title="خروجی Word">📝 <span>Word</span></button>
+        </div>
+    </div>
+
+    <!-- Main Editor -->
+    <div class="main">
+        <div class="paper" id="paper">
+            <!-- Default welcome block -->
+            <div class="editor-block" data-type="text">
+                <div class="block-controls no-print">
+                    <button class="block-btn" onclick="removeBlock(this)" title="حذف">🗑</button>
+                </div>
+                <div class="text-block" contenteditable="true">
+                    <b>به ویرایشگر گزارش فارسی خوش آمدید!</b><br><br>
+                    این یک محیط شبیه Word است که می‌توانید در آن متن فارسی و انگلیسی بنویسید، 
+                    از دکمه‌های بالا برای افزودن <b>کد</b>، <b>فرمول ریاضی</b>، <b>جدول</b>، <b>تصویر</b> و ... استفاده کنید.<br><br>
+                    برای شروع، این متن را پاک کنید و محتوای خود را بنویسید. می‌توانید از Ctrl+B برای <b>توپر</b> 
+                    و Ctrl+I برای <i>ایتالیک</i> استفاده کنید.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal -->
+    <div class="modal-overlay" id="modal">
+        <div class="modal">
+            <h3 id="modal-title">عنوان</h3>
+            <div id="modal-body"></div>
+            <div class="modal-actions">
+                <button class="tool-btn" onclick="closeModal()">انصراف</button>
+                <button class="tool-btn primary" onclick="modalConfirm()">تأیید</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const paper = document.getElementById('paper');
+        let modalCallback = null;
+
+        // --- Insert Blocks ---
+        function insertBlock(type) {
+            if (type === 'table') {
+                showModal('درج جدول', `
+                    <input type="number" id="tbl-rows" placeholder="تعداد سطر" value="3" min="1" max="20">
+                    <input type="number" id="tbl-cols" placeholder="تعداد ستون" value="3" min="1" max="10">
+                `, () => {
+                    const r = parseInt(document.getElementById('tbl-rows').value) || 3;
+                    const c = parseInt(document.getElementById('tbl-cols').value) || 3;
+                    appendBlock('table', createTableHTML(r, c));
+                });
+                return;
+            }
+
+            if (type === 'image') {
+                showModal('درج تصویر', `
+                    <input type="text" id="img-url" placeholder="آدرس URL تصویر (https://...)" value="https://via.placeholder.com/600x300">
+                    <input type="text" id="img-cap" placeholder="توضیح تصویر" value="">
+                `, () => {
+                    const url = document.getElementById('img-url').value || 'https://via.placeholder.com/600x300';
+                    const cap = document.getElementById('img-cap').value;
+                    appendBlock('image', `
+                        <div class="img-block"><img src="${url}" alt="تصویر" onerror="this.src='https://via.placeholder.com/600x300?text=Image+Error'"></div>
+                        <div class="img-caption" contenteditable="true">${cap}</div>
+                    `);
+                });
+                return;
+            }
+
+            let content = '';
+            switch(type) {
+                case 'h1':
+                    content = `<div class="h1-block" contenteditable="true">عنوان اصلی سند</div>`;
+                    break;
+                case 'h2':
+                    content = `<div class="h2-block" contenteditable="true">عنوان بخش</div>`;
+                    break;
+                case 'h3':
+                    content = `<div class="h3-block" contenteditable="true">عنوان زیربخش</div>`;
+                    break;
+                case 'text':
+                    content = `<div class="text-block" contenteditable="true"></div>`;
+                    break;
+                case 'code': {
+                    const id = 'code-' + Date.now();
+                    content = `
+                        <div class="code-block-wrapper" id="${id}">
+                            <div class="code-header">
+                                <select class="code-lang-select">
+                                    <option value="python">Python</option>
+                                    <option value="bash">Bash</option>
+                                    <option value="javascript">JavaScript</option>
+                                    <option value="json">JSON</option>
+                                    <option value="yaml">YAML</option>
+                                    <option value="sql">SQL</option>
+                                    <option value="cpp">C++</option>
+                                    <option value="java">Java</option>
+                                    <option value="markdown">Markdown</option>
+                                </select>
+                                <div class="code-actions">
+                                    <button class="code-btn" onclick="renderCode('${id}')">✓ رندر</button>
+                                    <button class="code-btn" onclick="editCode('${id}')">✎ ویرایش</button>
+                                </div>
+                            </div>
+                            <textarea class="code-textarea" placeholder="کد خود را اینجا بنویسید...">print("Hello World")
+for i in range(10):
+    print(i)</textarea>
+                            <div class="code-preview"><pre><code class="language-python"></code></pre></div>
+                        </div>`;
+                    break;
+                }
+                case 'math': {
+                    const id = 'math-' + Date.now();
+                    content = `
+                        <div class="math-block-wrapper" id="${id}">
+                            <div class="math-header">
+                                <span class="math-label">فرمول ریاضی (LaTeX)</span>
+                                <div class="code-actions">
+                                    <button class="code-btn" onclick="renderMath('${id}')">✓ رندر</button>
+                                    <button class="code-btn" onclick="editMath('${id}')">✎ ویرایش</button>
+                                </div>
+                            </div>
+                            <textarea class="math-textarea" placeholder="E = mc^2">E = mc^2</textarea>
+                            <div class="math-preview">$$E = mc^2$$</div>
+                        </div>`;
+                    setTimeout(() => renderMath(id), 500);
+                    break;
+                }
+                case 'alert-info':
+                    content = `<div class="alert-block alert-info"><div class="alert-icon">ℹ️</div><div class="alert-content" contenteditable="true">این یک نکته آموزشی است. می‌توانید متن خود را اینجا بنویسید.</div></div>`;
+                    break;
+                case 'alert-success':
+                    content = `<div class="alert-block alert-success"><div class="alert-icon">✅</div><div class="alert-content" contenteditable="true">عملیات با موفقیت انجام شد.</div></div>`;
+                    break;
+                case 'alert-warning':
+                    content = `<div class="alert-block alert-warning"><div class="alert-icon">⚠️</div><div class="alert-content" contenteditable="true">توجه: این بخش نیاز به بررسی دقیق دارد.</div></div>`;
+                    break;
+                case 'quote':
+                    content = `<div class="quote-block" contenteditable="true">این یک نقل‌قول مهم است که می‌خواهیم برجسته کنیم.</div>`;
+                    break;
+                case 'hr':
+                    content = `<hr class="hr-block">`;
+                    break;
+            }
+
+            if (content) appendBlock(type, content);
+        }
+
+        function appendBlock(type, htmlContent) {
+            const block = document.createElement('div');
+            block.className = 'editor-block';
+            block.dataset.type = type;
+            block.innerHTML = `
+                <div class="block-controls no-print">
+                    <button class="block-btn" onclick="removeBlock(this)" title="حذف بلاک">🗑</button>
+                </div>
+                ${htmlContent}
+            `;
+            paper.appendChild(block);
+
+            // Focus first editable
+            const focusable = block.querySelector('[contenteditable="true"], textarea');
+            if (focusable) {
+                focusable.focus();
+                if (focusable.contentEditable === 'true') {
+                    // Place cursor at end
+                    const range = document.createRange();
+                    range.selectNodeContents(focusable);
+                    range.collapse(false);
+                    const sel = window.getSelection();
+                    sel.removeAllRanges();
+                    sel.addRange(range);
+                }
+            }
+        }
+
+        function removeBlock(btn) {
+            btn.closest('.editor-block').remove();
+        }
+
+        function clearAll() {
+            if (confirm('آیا مطمئن هستید که می‌خواهید همه محتوا را پاک کنید؟')) {
+                paper.innerHTML = '';
+                insertBlock('text');
+            }
+        }
+
+        // --- Code ---
+        function renderCode(id) {
+            const wrapper = document.getElementById(id);
+            const ta = wrapper.querySelector('.code-textarea');
+            const preview = wrapper.querySelector('.code-preview');
+            const lang = wrapper.querySelector('.code-lang-select').value;
+            const codeEl = preview.querySelector('code');
+            codeEl.className = 'language-' + lang;
+            codeEl.textContent = ta.value;
+            Prism.highlightElement(codeEl);
+            wrapper.classList.add('rendered');
+        }
+
+        function editCode(id) {
+            document.getElementById(id).classList.remove('rendered');
+        }
+
+        // --- Math ---
+        function renderMath(id) {
+            const wrapper = document.getElementById(id);
+            const ta = wrapper.querySelector('.math-textarea');
+            const preview = wrapper.querySelector('.math-preview');
+            preview.innerHTML = '$$' + ta.value + '$$';
+            wrapper.classList.add('rendered');
+            if (window.MathJax) {
+                MathJax.typesetPromise([preview]).catch(err => console.log('MathJax error:', err));
+            }
+        }
+
+        function editMath(id) {
+            document.getElementById(id).classList.remove('rendered');
+        }
+
+        // --- Table ---
+        function createTableHTML(rows, cols) {
+            let html = '<div class="table-block"><table><thead><tr>';
+            for (let c = 0; c < cols; c++) {
+                html += `<th contenteditable="true">سرستون ${c+1}</th>`;
+            }
+            html += '</tr></thead><tbody>';
+            for (let r = 0; r < rows - 1; r++) {
+                html += '<tr>';
+                for (let c = 0; c < cols; c++) {
+                    html += `<td contenteditable="true">داده ${r+1}-${c+1}</td>`;
+                }
+                html += '</tr>';
+            }
+            html += '</tbody></table></div>';
+            return html;
+        }
+
+        // --- Modal ---
+        function showModal(title, bodyHtml, onConfirm) {
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-body').innerHTML = bodyHtml;
+            document.getElementById('modal').classList.add('active');
+            modalCallback = onConfirm;
+            // Focus first input
+            setTimeout(() => {
+                const inp = document.querySelector('#modal-body input');
+                if (inp) inp.focus();
+            }, 100);
+        }
+
+        function closeModal() {
+            document.getElementById('modal').classList.remove('active');
+            modalCallback = null;
+        }
+
+        function modalConfirm() {
+            if (modalCallback) modalCallback();
+            closeModal();
+        }
+
+        // Close modal on overlay click
+        document.getElementById('modal').addEventListener('click', (e) => {
+            if (e.target === document.getElementById('modal')) closeModal();
+        });
+
+        // Enter in modal inputs triggers confirm
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && document.getElementById('modal').classList.contains('active')) {
+                modalConfirm();
+            }
+            if (e.key === 'Escape' && document.getElementById('modal').classList.contains('active')) {
+                closeModal();
+            }
+        });
+
+        // --- Exports ---
+        function exportPDF() {
+            window.print();
+        }
+
+        function exportImage() {
+            const btn = event.currentTarget;
+            const original = btn.innerHTML;
+            btn.innerHTML = '⏳ ...';
+
+            html2canvas(document.getElementById('paper'), {
+                scale: 2,
+                useCORS: true,
+                backgroundColor: '#ffffff',
+                logging: false,
+                windowWidth: 210 * 3.78, // mm to px approx
+            }).then(canvas => {
+                canvas.toBlob(blob => {
+                    saveAs(blob, 'report-screenshot.png');
+                    btn.innerHTML = original;
+                }, 'image/png');
+            }).catch(err => {
+                alert('خطا در ساخت عکس: ' + err.message);
+                btn.innerHTML = original;
+            });
+        }
+
+        function exportWord() {
+            // Clone paper
+            const clone = document.getElementById('paper').cloneNode(true);
+
+            // Remove controls
+            clone.querySelectorAll('.no-print').forEach(el => el.remove());
+
+            // Handle code blocks: replace with simple pre
+            clone.querySelectorAll('.code-block-wrapper').forEach(wrapper => {
+                const ta = wrapper.querySelector('.code-textarea');
+                const code = ta ? ta.value : '';
+                const pre = document.createElement('pre');
+                pre.style.background = '#1e1e2e';
+                pre.style.color = '#cdd6f4';
+                pre.style.padding = '14px';
+                pre.style.borderRadius = '8px';
+                pre.style.direction = 'ltr';
+                pre.style.textAlign = 'left';
+                pre.style.fontFamily = 'Consolas, monospace';
+                pre.style.fontSize = '13px';
+                pre.style.lineHeight = '1.8';
+                pre.style.overflowX = 'auto';
+                pre.textContent = code;
+                wrapper.parentNode.replaceChild(pre, wrapper);
+            });
+
+            // Handle math blocks
+            clone.querySelectorAll('.math-block-wrapper').forEach(wrapper => {
+                const ta = wrapper.querySelector('.math-textarea');
+                const latex = ta ? ta.value : '';
+                const div = document.createElement('div');
+                div.style.background = '#f0f9ff';
+                div.style.border = '1px solid #bae6fd';
+                div.style.padding = '16px';
+                div.style.textAlign = 'center';
+                div.style.direction = 'ltr';
+                div.style.fontFamily = 'Cambria Math, Times New Roman, serif';
+                div.style.fontSize = '18px';
+                div.style.margin = '12px 0';
+                div.textContent = latex; // Word may not render LaTeX, but user can see it
+                wrapper.parentNode.replaceChild(div, wrapper);
+            });
+
+            // Remove contenteditable
+            clone.querySelectorAll('[contenteditable]').forEach(el => el.removeAttribute('contenteditable'));
+
+            const htmlContent = `<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Report</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700&display=swap');
+body { font-family: 'Vazirmatn', 'Tahoma', sans-serif; direction: rtl; color: #1e293b; line-height: 2; padding: 40px; background: #fff; }
+h1 { font-size: 1.8rem; font-weight: 900; text-align: center; margin-bottom: 12px; color: #0f172a; }
+h2 { font-size: 1.4rem; font-weight: 700; border-right: 4px solid #3b82f6; padding-right: 14px; margin-top: 28px; color: #1e293b; }
+h3 { font-size: 1.15rem; font-weight: 700; color: #334155; margin-top: 18px; }
+p { text-align: justify; margin-bottom: 14px; }
+table { width: 100%; border-collapse: collapse; margin: 16px 0; border: 1px solid #cbd5e1; }
+th, td { border: 1px solid #cbd5e1; padding: 10px 14px; text-align: right; }
+th { background: #e0f2fe; color: #1e40af; font-weight: 700; }
+blockquote { border-right: 4px solid #f59e0b; background: #fffbeb; padding: 14px 22px; margin: 14px 0; font-style: italic; color: #92400e; }
+.alert-info { background: #eff6ff; border-right: 4px solid #3b82f6; padding: 14px 18px; color: #1e40af; margin: 14px 0; }
+.alert-success { background: #ecfdf5; border-right: 4px solid #10b981; padding: 14px 18px; color: #065f46; margin: 14px 0; }
+.alert-warning { background: #fffbeb; border-right: 4px solid #f59e0b; padding: 14px 18px; color: #92400e; margin: 14px 0; }
+img { max-width: 100%; border: 1px solid #e2e8f0; border-radius: 8px; }
+pre { background: #1e1e2e; color: #cdd6f4; padding: 14px; border-radius: 8px; direction: ltr; text-align: left; font-family: Consolas, monospace; font-size: 13px; line-height: 1.8; overflow-x: auto; margin: 14px 0; }
+hr { border: none; height: 1px; background: #cbd5e1; margin: 20px 0; }
+</style>
+</head>
+<body>
+${clone.innerHTML}
+</body>
+</html>`;
+
+            const blob = new Blob([htmlContent], { type: 'application/msword' });
+            saveAs(blob, 'Persian-Report.doc');
+        }
+
+        // Prevent toolbar buttons from losing focus in editor
+        document.querySelectorAll('.tool-btn').forEach(btn => {
+            btn.addEventListener('mousedown', (e) => e.preventDefault());
+        });
+    </script>
+</body>
+</html>
